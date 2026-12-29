@@ -1,0 +1,71 @@
+<!doctype html><html lang="my"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ဆိုင် POS</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14532d">
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.7 "Noto Sans Myanmar",sans-serif;background:#f3f6f2;color:#17251b;padding-bottom:90px}
+header{background:#14532d;color:#fff;padding:12px 16px;font-size:19px;font-weight:700}main{padding:12px;max-width:640px;margin:auto}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #b7c6ba;width:100%;margin:4px 0;background:#fff;color:#17251b}
+button{background:#14532d;color:#fff;border:0}button.s{width:auto;padding:4px 12px;background:#e3ece4;color:#14532d;margin:2px}
+.r{background:#fff;border-bottom:1px solid #dde5de;padding:10px}.r b{float:right}.low{color:#b42318}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g div{background:#fff;padding:10px;border-left:4px solid #e0a100}.g b{display:block;font-size:19px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ccd}nav button{background:none;color:#567;border-radius:0;margin:0;font-size:12px;padding:12px 0}nav .on{color:#14532d;font-weight:700;box-shadow:inset 0 3px #e0a100}
+h3{margin:16px 0 4px}
+</style>
+<header id="h">ဆိုင် POS</header><main id="m"></main><nav id="n"></nav>
+<script>
+const K='grocerypos-v1',$=i=>document.getElementById(i),m=$('m');
+let D={shop:'ကျွန်ုပ်ဆိုင်',user:'',pw:'',salt:'',items:[],sales:[],cust:[],pays:[],exp:[],moves:[]},tab='home',cart=[],auth=false,q='',from,to;
+try{D=Object.assign(D,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){alert('သိမ်းထားသောစာရင်း ဖတ်မရပါ');throw e}
+function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('သိမ်းမရပါ! ဖုန်း storage စစ်ပါ')}}
+const E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),F=n=>Math.round(n).toLocaleString('en-US')+' Ks',
+day=(t=Date.now())=>{const d=new Date(t);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)},
+id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),
+item=i=>D.items.find(x=>x.id==i);
+function hash(s){let a=5381,b=52711;for(let i=0;i<20000;i++){const c=s.charCodeAt(i%s.length);a=Math.imul(a^c,33);b=Math.imul(b^c^a,31)}return (a>>>0)+'.'+(b>>>0)}
+function ask(t,v=''){const r=prompt(t,v);return r===null?null:r.trim()}
+function num(t,v=''){const r=ask(t,v);if(r===null)return null;const n=Number(r);if(r===''||!isFinite(n)||n<0){alert('ဂဏန်း (အင်္ဂလိပ်) မှန်အောင်ထည့်ပါ');return null}return n}
+const debt=c=>sum(D.sales.filter(s=>s.cid==c),s=>s.total-s.paid)-sum(D.pays.filter(p=>p.cid==c),p=>p.amt);
+function stat(a,b){const f=x=>x.d>=a&&x.d<=b,S=D.sales.filter(f),sales=sum(S,s=>s.total),cost=sum(S,s=>sum(s.lines,l=>l.c*l.n)),
+exp=sum(D.exp.filter(f),x=>x.amt),loss=sum(D.moves.filter(x=>f(x)&&x.type=='loss'),x=>x.n*x.c);return{S,sales,cost,exp,loss,gross:sales-cost,net:sales-cost-exp-loss}}
+const cards=a=>'<div class="g">'+a.map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('')+'</div>';
+const row=(a,b,c='',k='')=>`<div class="r ${k}">${a}<b>${b}</b><br>${c}</div>`,btn=(t,f)=>`<button class="s" onclick="${f}">${t}</button>`;
+function login(){$('n').innerHTML='';const first=!D.pw;m.innerHTML=`<h3>${first?'အကောင့်ဖွင့်ရန်':'ဝင်ရန်'}</h3><input id="u" placeholder="အသုံးပြုသူအမည်"><input id="p" type="password" placeholder="Password">${first?'<input id="p2" type="password" placeholder="Password ထပ်ရိုက်ပါ">':''}<button onclick="enter()">${first?'အကောင့်ဖွင့်မည်':'ဝင်မည်'}</button>`}
+function enter(){const u=$('u').value.trim(),p=$('p').value;
+if(!D.pw){if(!u||p.length<4||p!=$('p2').value)return alert('အမည်ထည့်ပါ။ Password ၄ လုံးအထက်၊ နှစ်ခါတူရမည်');D.user=u;D.salt=id();D.pw=hash(D.salt+p);save()}
+else if(u!=D.user||hash(D.salt+p)!=D.pw)return alert('အမည် သို့ password မှားနေပါသည်');auth=true;draw()}
+const V={
+home(){const t=stat(day(),day()),low=D.items.filter(i=>i.qty<=i.min);return cards([['ယနေ့ရောင်းရငွေ',F(t.sales)],['ယနေ့အသားတင်အမြတ်',F(t.net)],['ယနေ့အသုံးစရိတ်',F(t.exp)],['ရရန်အကြွေး',F(sum(D.cust,c=>debt(c.id)))],['ကုန်တန်ဖိုး (အရင်း)',F(sum(D.items,i=>i.qty*i.cost))],['ကုန်တန်ဖိုး (ရောင်းဈေး)',F(sum(D.items,i=>i.qty*i.price))]])+'<h3>ကုန်နည်းနေသည်</h3>'+(low.map(i=>row(E(i.name),i.qty,'','low')).join('')||'မရှိပါ')},
+sell(){return `<input placeholder="ပစ္စည်းရှာရန်" value="${E(q)}" oninput="q=this.value;list()"><div id="l"></div><h3>ခြင်းတောင်း</h3>`+cart.map((l,i)=>row(E(l.name),F(l.p*l.n),`${l.n} × ${F(l.p)} ${btn('ဖြုတ်',`cart.splice(${i},1);draw()`)}`)).join('')+`<div class="r">စုစုပေါင်း<b>${F(sum(cart,l=>l.p*l.n))}</b></div><input id="dis" type="number" placeholder="လျှော့ငွေ"><select id="c"><option value="">လက်ငင်း ဖောက်သည်</option>${D.cust.map(c=>`<option value="${c.id}">${E(c.name)}</option>`).join('')}</select><input id="pd" type="number" placeholder="ပေးငွေ (အကုန်ချေလျှင် ကွက်လပ်ထား)"><button onclick="pay()">ရောင်းမည်</button>`},
+stock(){return '<button onclick="edit()">+ ပစ္စည်းအသစ်</button>'+D.items.map(i=>row(E(i.name),`${i.qty} ခု`,`ဝယ် ${F(i.cost)} / ရောင်း ${F(i.price)}<br>`+btn('အဝင်',`move('${i.id}','in')`)+btn('ပျက်/အထွက်',`move('${i.id}','loss')`)+btn('ပြင်',`edit('${i.id}')`)+btn('ဖျက်',`del('${i.id}')`),i.qty<=i.min?'low':'')).join('')+'<h3>Stock မှတ်တမ်း</h3>'+D.moves.slice(-30).reverse().map(x=>row(E(x.name),(x.type=='in'?'+':'−')+x.n,x.d)).join('')},
+debt(){return '<button onclick="addC()">+ ဖောက်သည်အသစ်</button>'+D.cust.map(c=>row(E(c.name),F(debt(c.id)),E(c.phone)+' '+btn('အကြွေးဆပ်',`repay('${c.id}')`)+btn('မှတ်တမ်း',`hist('${c.id}')`))).join('')},
+exp(){return '<button onclick="addE()">+ အသုံးစရိတ်ထည့်</button>'+D.exp.slice().reverse().map(x=>row(E(x.note),F(x.amt),x.d+' '+btn('ဖျက်',`delE('${x.id}')`))).join('')},
+rep(){from=from||day().slice(0,8)+'01';to=to||day();const t=stat(from,to),days=[...new Set([...t.S,...D.exp,...D.moves.filter(x=>x.type=='loss')].map(x=>x.d))].filter(d=>d>=from&&d<=to).sort().reverse(),best={};t.S.forEach(s=>s.lines.forEach(l=>best[l.name]=(best[l.name]||0)+l.n));
+return `<input type="date" value="${from}" onchange="from=this.value;draw()"><input type="date" value="${to}" onchange="to=this.value;draw()">`+cards([['ရောင်းရငွေ',F(t.sales)],['ကုန်ရင်း',F(t.cost)],['အကြမ်းအမြတ်',F(t.gross)],['အသုံးစရိတ်',F(t.exp)],['ပျက်စီးဆုံးရှုံး',F(t.loss)],['အသားတင်အမြတ်',F(t.net)]])+'<h3>ရက်အလိုက် အမြတ်</h3>'+days.map(d=>{const x=stat(d,d);return row(d,F(x.net),'ရောင်းရ '+F(x.sales))}).join('')+'<h3>ရောင်းအကောင်းဆုံး</h3>'+Object.entries(best).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>row(E(x[0]),x[1])).join('')+'<h3>အရောင်းစာရင်း</h3>'+t.S.slice().reverse().map(s=>row(s.d,F(s.total),E(s.lines.map(l=>l.name+'×'+l.n).join(', '))+' '+btn('ပယ်ဖျက်',`voidS('${s.id}')`))).join('')+`<button onclick="csv()">Excel (CSV) ထုတ်</button><h3>ဆက်တင်</h3><button onclick="shop()">ဆိုင်အမည်ပြောင်း</button><button onclick="chpw()">Password ပြောင်း</button><button onclick="backup()">Backup သိမ်း</button>Backup ပြန်ထည့်<input type="file" accept=".json" onchange="restore(this.files[0])"><button onclick="auth=false;login()">ထွက်မည်</button>`}};
+function draw(){if(!auth)return login();$('h').textContent=D.shop;m.innerHTML=V[tab]();if(tab=='sell')list();
+$('n').innerHTML=Object.entries({home:'ပင်မ',sell:'ရောင်း',stock:'ကုန်',debt:'အကြွေး',exp:'စရိတ်',rep:'စာရင်း'}).map(([k,v])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';draw()">${v}</button>`).join('')}
+function list(){$('l').innerHTML=D.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase())).slice(0,8).map(i=>`<div class="r" onclick="add('${i.id}')">${E(i.name)} (${i.qty})<b>${F(i.price)}</b></div>`).join('')}
+function add(i){const x=item(i),n=num('အရေအတွက်',1);if(!n)return;const l=cart.find(l=>l.i==i);if(n+(l?l.n:0)>x.qty)return alert('Stock မလောက်ပါ');l?l.n+=n:cart.push({i,name:x.name,n,p:x.price,c:x.cost});draw()}
+function pay(){const dis=+$('dis').value||0,sub=sum(cart,l=>l.p*l.n),total=sub-dis,cid=$('c').value,v=$('pd').value,got=v===''?total:+v;
+if(!cart.length||dis<0||total<0||got<0)return alert('ခြင်းတောင်း/ငွေပမာဏ စစ်ပါ');if(got<total&&!cid)return alert('အကြွေးရောင်းရန် ဖောက်သည်ရွေးပါ');
+cart.forEach(l=>item(l.i).qty-=l.n);D.sales.push({id:id(),d:day(),lines:cart,total,paid:Math.min(got,total),cid});save();
+const txt=D.shop+'\n'+day()+'\n'+cart.map(l=>`${l.name} ${l.n}×${l.p}`).join('\n')+`\nစုစုပေါင်း ${F(total)}`+(got<total?`\nအကြွေး ${F(total-got)}`:`\nအမ်းငွေ ${F(got-total)}`);
+cart=[];q='';draw();if(confirm(txt+'\n\nဘောက်ချာ မျှဝေမလား?'))navigator.share?navigator.share({text:txt}).catch(()=>{}):alert(txt)}
+function edit(i){const x=i?item(i):{qty:0},name=ask('ပစ္စည်းအမည်',x.name||'');if(!name)return;const cost=num('ဝယ်ဈေး',x.cost??'');if(cost===null)return;const price=num('ရောင်းဈေး',x.price??'');if(price===null)return;const min=num('အနည်းဆုံးသတိပေးအရေအတွက်',x.min??5);if(min===null)return;
+if(i)Object.assign(x,{name,cost,price,min});else{const qty=num('လက်ရှိအရေအတွက်',0);if(qty===null)return;D.items.push({id:id(),name,cost,price,min,qty})}save();draw()}
+function move(i,type){const x=item(i),n=num('အရေအတွက်');if(!n)return;let c=x.cost;if(type=='in'){c=num('ဝယ်ဈေး (တစ်ခု)',x.cost);if(c===null)return;x.cost=(x.qty*x.cost+n*c)/(x.qty+n);x.qty+=n}else{if(n>x.qty)return alert('Stock မလောက်ပါ');x.qty-=n}D.moves.push({d:day(),name:x.name,type,n,c});save();draw()}
+function del(i){if(cart.some(l=>l.i==i))return alert('ခြင်းတောင်းထဲ ရှိနေပါသည်');if(confirm('ဖျက်မလား?')){D.items=D.items.filter(x=>x.id!=i);save();draw()}}
+function addC(){const name=ask('အမည်');if(!name)return;D.cust.push({id:id(),name,phone:ask('ဖုန်း')||''});save();draw()}
+function repay(c){const amt=num('ဆပ်ငွေ',debt(c));if(!amt)return;if(amt>debt(c))return alert('အကြွေးထက် များနေသည်');D.pays.push({cid:c,amt,d:day()});save();draw()}
+function hist(c){alert([...D.sales.filter(s=>s.cid==c&&s.total>s.paid).map(s=>s.d+' ယူ '+F(s.total-s.paid)),...D.pays.filter(p=>p.cid==c).map(p=>p.d+' ဆပ် '+F(p.amt))].sort().join('\n')||'မရှိပါ')}
+function addE(){const note=ask('အကြောင်းအရာ');if(!note)return;const amt=num('ပမာဏ');if(!amt)return;D.exp.push({id:id(),d:day(),note,amt});save();draw()}
+function delE(i){if(confirm('ဖျက်မလား?')){D.exp=D.exp.filter(x=>x.id!=i);save();draw()}}
+function voidS(i){const s=D.sales.find(x=>x.id==i);if(s.cid&&debt(s.cid)<s.total-s.paid)return alert('ဆပ်ငွေရှိပြီးသားမို့ ပယ်ဖျက်မရပါ');if(!confirm('အရောင်းကို ပယ်ဖျက်မလား?'))return;s.lines.forEach(l=>{const x=item(l.i);if(x)x.qty+=l.n});D.sales=D.sales.filter(x=>x!=s);save();draw()}
+function shop(){const s=ask('ဆိုင်အမည်',D.shop);if(s){D.shop=s;save();draw()}}
+function chpw(){if(hash(D.salt+(ask('လက်ရှိ password')||''))!=D.pw)return alert('မှားနေပါသည်');const p=ask('Password အသစ်');if(!p||p.length<4)return alert('၄ လုံးအထက် လိုပါသည်');D.pw=hash(D.salt+p);save();alert('ပြောင်းပြီးပါပြီ')}
+function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
+function backup(){dl('pos-backup-'+day()+'.json',JSON.stringify(D))}
+function restore(f){if(!f)return;f.text().then(t=>{const x=JSON.parse(t);if(!Array.isArray(x.items)||!Array.isArray(x.sales))throw 0;if(confirm('လက်ရှိစာရင်းကို အစားထိုးမလား?')){D=x;save();auth=false;login()}}).catch(()=>alert('Backup ဖိုင် မမှန်ပါ'))}
+function csv(){const t=stat(from,to);dl('sales.csv','\ufeffရက်,ပစ္စည်းများ,စုစုပေါင်း,ကုန်ရင်း\n'+t.S.map(s=>[s.d,'"'+s.lines.map(l=>l.name+'×'+l.n).join('; ').replace(/"/g,'""')+'"',s.total,Math.round(sum(s.lines,l=>l.c*l.n))].join(',')).join('\n'))}
+login();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
+</script></html>
