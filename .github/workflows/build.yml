@@ -1,0 +1,25 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - run: |
+          mkdir www && cp index.html manifest.json icon-*.png www/
+          npm init -y
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7
+          echo '{"appId":"com.myshop.pos","appName":"Shop POS","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          R=android/app/src/main/res
+          rm -rf $R/mipmap-anydpi-v26
+          for d in $R/mipmap-*; do cp icon-512.png $d/ic_launcher.png; cp icon-512.png $d/ic_launcher_round.png; done
+          cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shop-pos-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
