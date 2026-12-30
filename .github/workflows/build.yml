@@ -18,7 +18,10 @@ jobs:
           R=android/app/src/main/res
           rm -rf $R/mipmap-anydpi-v26
           for d in $R/mipmap-*; do cp icon-512.png $d/ic_launcher.png; cp icon-512.png $d/ic_launcher_round.png; done
-          cd android && ./gradlew assembleDebug
+          mkdir -p ~/.gradle/init.d
+          echo "allprojects { def u='https://maven-central.storage-download.googleapis.com/maven2/'; buildscript { repositories { maven { url u } } }; repositories { maven { url u } } }" > ~/.gradle/init.d/mirror.gradle
+          cd android
+          ./gradlew assembleDebug || (sleep 90 && ./gradlew assembleDebug)
       - uses: actions/upload-artifact@v4
         with:
           name: shop-pos-apk
